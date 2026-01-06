@@ -1,48 +1,64 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use App\Models\Vehicle;
-use App\Models\User;
-use App\Models\VehicleAssignment;
 use Illuminate\Http\Request;
+use App\Models\VehicleAssignment;
+use Illuminate\Support\Facades\Auth;
 
 class VehicleAssignmentController extends Controller
 {
-    public function assign(Request $request)
+    // 1. GET ALL ASSIGNMENTS
+    public function index()
     {
-        // 1. VALIDATION
+        // ✅ The 'with' function loads the relationships defined in the Model
+        $assignments = VehicleAssignment::with(['user', 'vehicle'])
+                        ->where('company_id', Auth::user()->company_id)
+                       
+                        ->latest()
+                        ->get();
+
+        return response()->json($assignments);
+    }
+
+    // 2. CREATE ASSIGNMENT
+    public function store(Request $request)
+    {
         $request->validate([
+            'user_id' => 'required|exists:users,id',
             'vehicle_id' => 'required|exists:vehicles,id',
-            // Check if this ID exists in 'users' table
-            'driver_id'  => 'required|exists:users,id' 
         ]);
 
-        // 2. FIND DATA
-        // The Trait ensures we only find OUR company's vehicle/user
-        $vehicle = Vehicle::find($request->vehicle_id);
-        $driver  = User::find($request->driver_id);
-
-        if (!$vehicle || !$driver) {
-            return response()->json(['message' => 'Vehicle or Driver not found.'], 404);
-        }
-
-        // 3. ASSIGN
-        // Check if already assigned (Optional safety)
-        $exists = VehicleAssignment::where('vehicle_id', $vehicle->id)
-                                   ->whereNull('unassigned_at') // Currently active
+        // Check duplicates
+        $exists = VehicleAssignment::where('vehicle_id', $request->vehicle_id)
+                                   ->where('status', 'active')
                                    ->exists();
-        
+                                   
         if ($exists) {
-            return response()->json(['message' => 'Vehicle is already assigned!'], 400);
+            return response()->json(['message' => 'Vehicle is already assigned!'], 422);
         }
 
-        VehicleAssignment::create([
-            'vehicle_id' => $vehicle->id,
-            'driver_id'  => $driver->id, // This is the User ID
+        $assignment = VehicleAssignment::create([
+            'company_id' => Auth::user()->company_id,
+            // ✅ Map the frontend 'user_id' to your database 'driver_id'
+            'driver_id' => $request->user_id, 
+            'vehicle_id' => $request->vehicle_id,
             'assigned_at' => now(),
-            // company_id is auto-added by Trait
+            'status' => 'active'
         ]);
 
-        return response()->json(['message' => 'Driver assigned successfully!']);
+        return response()->json(['message' => 'Assigned successfully', 'data' => $assignment]);
+    }
+
+    // 3. UNASSIGN
+    public function destroy($id)
+    {
+        $assignment = VehicleAssignment::where('company_id', Auth::user()->company_id)->find($id);
+
+        if ($assignment) {
+            $assignment->update(['status' => 'ended', 'ended_at' => now()]);
+        }
+
+        return response()->json(['message' => 'Unassigned successfully']);
     }
 }

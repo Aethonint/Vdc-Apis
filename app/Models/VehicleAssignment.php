@@ -17,15 +17,15 @@ class VehicleAssignment extends Model
         'unassigned_at'
     ];
 
-    // RELATIONSHIPS
-    public function vehicle()
-    {
-        return $this->belongsTo(Vehicle::class);
-    }
-
-    // Fix: The 'driver' is actually a 'User'
-    public function driver()
+  // ✅ FIX: Explicitly tell Laravel to use 'driver_id'
+    public function user()
     {
         return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    // Vehicle seems correct if your DB column is 'vehicle_id'
+    public function vehicle()
+    {
+        return $this->belongsTo(Vehicle::class, 'vehicle_id');
     }
 }

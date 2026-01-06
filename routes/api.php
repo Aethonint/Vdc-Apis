@@ -19,9 +19,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Add Staff (Admin/Driver/Mechanic)
     Route::post('/users', [AuthController::class, 'addUser']);
+    // ✅ NEW: Fetch ONLY Drivers for the Dropdown
+    Route::get('/drivers', [UserController::class, 'drivers']);
     // NEW ROUTE: List Users
     Route::get('/users', [UserController::class, 'index']);
-    Route::post('/assign-driver', [VehicleAssignmentController::class, 'assign']);
+  
+    Route::get('/assignments', [VehicleAssignmentController::class, 'index']); // List active assignments
+    Route::post('/assignments', [VehicleAssignmentController::class, 'store']); // Create new assignment
+    Route::delete('/assignments/{id}', [VehicleAssignmentController::class, 'destroy']); // Unassign
+    
 
     // Logout
     Route::post('/logout', function() {
