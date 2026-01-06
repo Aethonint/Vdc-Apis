@@ -1,0 +1,33 @@
+<?php
+namespace App\Traits;
+
+use App\Models\Company;
+use Illuminate\Database\Eloquent\Builder;
+
+trait BelongsToCompany
+{
+    protected static function bootBelongsToCompany()
+    {
+        // 1. FILTER: If user is logged in, ONLY show their company's data
+        if (auth()->check()) {
+            static::addGlobalScope('company', function (Builder $builder) {
+                // If user has a company_id, enforce it
+                if (auth()->user()->company_id) {
+                    $builder->where('company_id', auth()->user()->company_id);
+                }
+            });
+        }
+
+        // 2. SAVE: Automatically add company_id when creating new data
+        static::creating(function ($model) {
+            if (auth()->check() && auth()->user()->company_id) {
+                $model->company_id = auth()->user()->company_id;
+            }
+        });
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class);
+    }
+}
